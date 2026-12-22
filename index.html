@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Message Archive</title>
+<style>
+  :root{
+    --bg:#eef2f1; --panel:#ffffff; --panel2:#f6f8f7; --ink:#17211e; --muted:#5f6f6a;
+    --line:#d8e0dd; --accent:#0e7a63; --accent-ink:#ffffff; --me:#0e7a63; --me-ink:#ffffff;
+    --them:#ffffff; --them-ink:#17211e; --mark:#ffe58a; --mark-ink:#3a2f00;
+    --shadow:0 1px 2px rgba(20,40,35,.08),0 8px 24px rgba(20,40,35,.06);
+    --radius:16px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#101514; --panel:#1a201e; --panel2:#151b19; --ink:#e8efec; --muted:#9db0aa;
+      --line:#2b3532; --accent:#2fbf9b; --accent-ink:#06231b; --me:#146c56; --me-ink:#eafff7;
+      --them:#232b28; --them-ink:#e8efec; --mark:#8a6d00; --mark-ink:#fff3c4;
+      --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{transition:none!important} }
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,select,input{font:inherit;color:inherit}
+  button,select,input[type="search"]{min-height:40px}
+  button{
+    border:1px solid var(--line); background:var(--panel); border-radius:10px;
+    padding:8px 14px; cursor:pointer; font-weight:600; font-size:14px;
+    display:inline-flex; align-items:center; gap:7px; justify-content:center;
+  }
+  button:hover{border-color:var(--accent)}
+  button:disabled{opacity:.42;cursor:not-allowed}
+  button:disabled:hover{border-color:var(--line)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  button.active{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  select,input[type="search"]{
+    border:1px solid var(--line); background:var(--panel); border-radius:10px; padding:8px 10px; font-size:14px;
+  }
+  :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+  header.top{
+    position:sticky; top:0; z-index:20; background:var(--panel);
+    border-bottom:1px solid var(--line); box-shadow:var(--shadow);
+  }
+  .wrap{max-width:880px;margin:0 auto;padding:0 16px}
+  .titlebar{display:flex;align-items:center;gap:12px;padding:12px 0 4px;flex-wrap:wrap}
+  .titlebar h1{font-size:20px;margin:0;letter-spacing:-.01em}
+  .titlebar .src{color:var(--muted);font-size:13px;margin-left:auto;text-align:right}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;padding:8px 0 12px;align-items:center}
+  .toolbar .spacer{flex:1 1 auto}
+  .toolbar label{font-size:13px;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
+  #search{flex:1 1 180px;min-width:150px}
+  #daySelect{flex:1 1 190px;min-width:160px;max-width:320px}
+  .navbtn{min-width:44px;padding:8px 10px}
+
+  main.wrap{padding-top:18px;padding-bottom:56px}
+  .stats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+  .chip{
+    background:var(--panel);border:1px solid var(--line);border-radius:999px;
+    padding:5px 12px;font-size:13px;color:var(--muted);
+  }
+  .chip b{color:var(--ink)}
+  #status{font-size:14px;color:var(--muted);margin:0 0 14px}
+  #status:empty{display:none}
+
+  .dayhead{
+    display:flex;align-items:center;gap:12px;margin:26px 0 14px;
+  }
+  .dayhead:first-of-type{margin-top:4px}
+  .dayhead::before,.dayhead::after{content:"";flex:1;border-top:1px solid var(--line)}
+  .dayhead span{
+    background:var(--panel);border:1px solid var(--line);border-radius:999px;
+    padding:4px 14px;font-size:13px;font-weight:700;white-space:nowrap;
+  }
+  .dayhead small{color:var(--muted);font-weight:500}
+
+  .row{display:flex;margin:3px 0}
+  .row.me{justify-content:flex-end}
+  .row.them{justify-content:flex-start}
+  .row.gap{margin-top:14px}
+  .bubble{
+    max-width:min(78%,560px);padding:8px 12px 6px;border-radius:18px;
+    background:var(--them);color:var(--them-ink);box-shadow:var(--shadow);
+    overflow-wrap:anywhere;
+  }
+  .row.me .bubble{background:var(--me);color:var(--me-ink);border-bottom-right-radius:6px}
+  .row.them .bubble{border-bottom-left-radius:6px}
+  .sender{font-size:12.5px;font-weight:700;margin:0 0 2px;color:var(--accent)}
+  .row.me .sender{color:inherit;opacity:.85;text-align:right}
+  .text{white-space:pre-wrap;margin:0}
+  .time{font-size:11.5px;opacity:.72;text-align:right;margin:3px 0 0;font-variant-numeric:tabular-nums}
+  mark{background:var(--mark);color:var(--mark-ink);border-radius:3px;padding:0 1px}
+
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:22px;margin:10px 0 18px;
+  }
+  .card h2{margin:0 0 8px;font-size:19px}
+  .card h3{margin:20px 0 6px;font-size:15px}
+  .card p,.card li{color:var(--muted)}
+  .card p b,.card li b{color:var(--ink)}
+  .card ol,.card ul{padding-left:22px;margin:8px 0}
+  .card li{margin:5px 0}
+  pre.example{
+    background:var(--panel2);border:1px solid var(--line);border-radius:12px;
+    padding:14px 16px;white-space:pre-wrap;overflow-wrap:anywhere;font:13.5px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    color:var(--ink);margin:12px 0;
+  }
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;
+    background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--ink)}
+  .btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .notice{
+    border:1px dashed var(--accent);border-radius:12px;padding:12px 14px;margin:0 0 14px;
+    font-size:14px;background:var(--panel);
+  }
+  .hidden{display:none!important}
+  body.dragging::after{
+    content:"Drop your .txt file to open it";position:fixed;inset:12px;z-index:50;
+    border:3px dashed var(--accent);border-radius:20px;background:rgba(14,122,99,.12);
+    display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;
+    pointer-events:none;text-align:center;padding:20px;
+  }
+  footer.wrap{color:var(--muted);font-size:13px;padding-bottom:34px}
+  @media (max-width:560px){
+    .bubble{max-width:86%}
+    .titlebar .src{margin-left:0;text-align:left;width:100%}
+    #daySelect{max-width:none}
+    .card{padding:18px 16px}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="titlebar">
+      <h1>Message Archive</h1>
+      <div class="src" id="sourceLabel">Looking for messages.txt…</div>
+    </div>
+    <div class="toolbar">
+      <button type="button" class="navbtn" id="prevDay" aria-label="Previous day" title="Previous day (←)">‹</button>
+      <select id="daySelect" aria-label="Choose a day"></select>
+      <button type="button" class="navbtn" id="nextDay" aria-label="Next day" title="Next day (→)">›</button>
+      <button type="button" id="allDays">All days</button>
+      <span class="spacer"></span>
+      <label>Me
+        <select id="meSelect" aria-label="Which sender is you"></select>
+      </label>
+    </div>
+    <div class="toolbar" style="padding-top:0">
+      <input type="search" id="search" placeholder="Search messages or sender…" aria-label="Search messages" />
+      <button type="button" id="clearSearch" class="hidden">Clear</button>
+      <button type="button" class="primary" id="openFile">Open .txt file</button>
+      <button type="button" id="reload">Reload messages.txt</button>
+      <input type="file" id="fileInput" accept=".txt,text/plain" class="hidden" aria-hidden="true" tabindex="-1" />
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <p id="status" role="status" aria-live="polite"></p>
+  <div class="stats hidden" id="stats"></div>
+
+  <section id="emptyState" class="hidden">
+    <div class="notice" id="emptyNotice"></div>
+    <div class="card">
+      <h2>Your messages live in a plain text file</h2>
+      <p>This page reads a file named <code>messages.txt</code> sitting next to it, sorts
+         everything by date and time, removes exact duplicates, and shows it as a chat you
+         can browse day by day. Add new chunks to the text file in any order — the page
+         puts them in order for you.</p>
+
+      <h3>The format</h3>
+      <p>A date line, then one message per line — time, sender, colon, text:</p>
+<pre class="example">1 January 2024
+
+9:00 am, Alex: Morning! Did you sleep well?
+9:02 am, Sam: Barely. Coffee first.
+9:03 am, Alex: Same here.
+
+2 January 2024
+
+6:45 pm, Sam: Movie tonight?</pre>
+      <ul>
+        <li>Date lines can also be <code>2024-01-01</code>, <code>01/01/2024</code> (day/month/year),
+            or <code>January 1, 2024</code>.</li>
+        <li>Times can be 12-hour (<code>9:02 pm</code>) or 24-hour (<code>21:02</code>).</li>
+        <li>A line that isn't a date or a new message is treated as a continuation of the
+            message above it, so multi-line messages work.</li>
+        <li>Chunks can be pasted into the file in any order, and pasting the same chunk
+            twice is fine — exact duplicates are dropped.</li>
+      </ul>
+      <div class="btnrow">
+        <button type="button" class="primary" id="openFile2">Open a .txt file</button>
+        <button type="button" id="downloadTemplate">Download a starter messages.txt</button>
+        <button type="button" id="copyExample">Copy the example</button>
+      </div>
+
+      <h3>Putting it on GitHub Pages</h3>
+      <ol>
+        <li>Create a repository and add two files to it: this page saved as
+            <code>index.html</code>, and your <code>messages.txt</code> beside it in the
+            same folder.</li>
+        <li>In the repository, go to <b>Settings → Pages</b> and publish from the main branch.</li>
+        <li>Open the Pages link — the page loads <code>messages.txt</code> automatically.
+            To add messages later, just edit <code>messages.txt</code> in the repo and
+            refresh; no need to touch the page.</li>
+      </ol>
+      <p><b>One warning:</b> anyone with the link can read whatever is in
+         <code>messages.txt</code>. Only publish messages you're happy for others to see —
+         or keep the file on your own device and use <b>Open .txt file</b> instead
+         (you can also drag the file onto this page). Opening the page straight from
+         disk works too; browsers just won't let it fetch <code>messages.txt</code>
+         automatically in that case, so pick the file manually.</p>
+    </div>
+  </section>
+
+  <section id="chat" aria-label="Messages"></section>
+  <p id="noResults" class="notice hidden"></p>
+</main>
+
+<footer class="wrap" id="footerNote"></footer>
+
+<script>
+(function(){
+  "use strict";
+
+  var EXAMPLE =
+    "1 January 2024\n\n" +
+    "9:00 am, Alex: Morning! Did you sleep well?\n" +
+    "9:02 am, Sam: Barely. Coffee first.\n" +
+    "9:03 am, Alex: Same here.\n\n" +
+    "2 January 2024\n\n" +
+    "6:45 pm, Sam: Movie tonight?\n";
+
+  var MONTHS = {jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,sept:8,oct:9,nov:10,dec:11};
+  var MONTH_NAMES = ["January","February","March","April","May","June","July",
+                     "August","September","October","November","December"];
+  var WEEKDAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+
+  var els = {};
+  ["sourceLabel","prevDay","nextDay","daySelect","allDays","meSelect","search","clearSearch",
+   "openFile","openFile2","reload","fileInput","status","stats","emptyState","emptyNotice",
+   "chat","noResults","footerNote","downloadTemplate","copyExample"].forEach(function(id){
+    els[id] = document.getElementById(id);
+  });
+
+  var state = {
+    messages: [],        // sorted, deduped: {day, minutes, seconds, sender, text, seq}
+    days: [],            // sorted day keys "YYYY-MM-DD"
+    byDay: {},           // day -> [messages]
+    senders: [],
+    me: null,
+    view: "day",         // "day" | "all"
+    currentDay: null,
+    query: "",
+    sourceName: null,
+    duplicates: 0,
+    ignored: 0
+  };
+
+  /* ---------- parsing ---------- */
+
+  function pad(n){ return (n < 10 ? "0" : "") + n; }
+  function dayKey(y, m, d){ return y + "-" + pad(m + 1) + "-" + pad(d); }
+
+  function validDate(y, m, d){
+    if (m < 0 || m > 11 || d < 1 || d > 31 || y < 1900 || y > 2100) return null;
+    var dt = new Date(y, m, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== m || dt.getDate() !== d) return null;
+    return dayKey(y, m, d);
+  }
+
+  // Returns a day key if the line is a date header, else null.
+  function parseDateLine(raw){
+    var s = raw.trim()
+      .replace(/^#+\s*/, "")
+      .replace(/^[\[\(]\s*/, "").replace(/\s*[\]\)]$/, "")
+      .replace(/^(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s*,?\s+/i, "")
+      .replace(/(\d)(st|nd|rd|th)\b/gi, "$1")
+      .trim();
+    var m;
+    // 2021-11-25
+    if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)))
+      return validDate(+m[1], +m[2] - 1, +m[3]);
+    // 25/11/2021 or 25-11-2021 or 25.11.2021  (day/month/year)
+    if ((m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/)))
+      return validDate(+m[3], +m[2] - 1, +m[1]);
+    // 25 November 2021 / 25 Nov 2021
+    if ((m = s.match(/^(\d{1,2})\s+([A-Za-z]{3,9})\.?\s+(\d{4})$/))){
+      var mon = MONTHS[m[2].slice(0,4).toLowerCase()] !== undefined
+        ? MONTHS[m[2].slice(0,4).toLowerCase()] : MONTHS[m[2].slice(0,3).toLowerCase()];
+      if (mon !== undefined) return validDate(+m[3], mon, +m[1]);
+      return null;
+    }
+    // November 25, 2021 / Nov 25 2021
+    if ((m = s.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/))){
+      var mon2 = MONTHS[m[1].slice(0,4).toLowerCase()] !== undefined
+        ? MONTHS[m[1].slice(0,4).toLowerCase()] : MONTHS[m[1].slice(0,3).toLowerCase()];
+      if (mon2 !== undefined) return validDate(+m[3], mon2, +m[2]);
+      return null;
+    }
+    return null;
+  }
+
+  // "8:09 pm, aachi_18: Hii" / "20:09, Akram: Hi" / "8:09 pm - Akram: Hi"
+  var MSG_RE = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?\s*(?:,|-|–|\|)?\s+([^:\n]{1,60}?):\s?(.*)$/;
+  var MSG_RE_NOSPACE = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])\s*,\s*([^:\n]{1,60}?):\s?(.*)$/;
+  // Inline date: "25 November 2021, 8:09 pm, Akram: Hi" or "[25/11/2021, 8:09 pm] Akram: Hi"
+  var INLINE_RE = /^\[?(.+?)[,\]]\s*(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[AaPp][Mm])?)\s*(?:,|\])?\s*(.+)$/;
+
+  function parseTime(h, min, sec, ampm){
+    h = +h; min = +min; sec = sec ? +sec : 0;
+    if (min > 59 || sec > 59) return null;
+    if (ampm){
+      if (h < 1 || h > 12) return null;
+      var pm = ampm.toLowerCase() === "pm";
+      if (pm && h !== 12) h += 12;
+      if (!pm && h === 12) h = 0;
+    } else if (h > 23) return null;
+    return { minutes: h * 60 + min, seconds: sec };
+  }
+
+  function matchMessage(line){
+    var m = line.match(MSG_RE) || line.match(MSG_RE_NOSPACE);
+    if (!m) return null;
+    var t = parseTime(m[1], m[2], m[3], m[4]);
+    if (!t) return null;
+    var sender = m[5].trim();
+    if (!sender) return null;
+    return { minutes: t.minutes, seconds: t.seconds, sender: sender, text: m[6] };
+  }
+
+  function parseText(text){
+    var lines = String(text).replace(/^\uFEFF/, "").split(/\r\n|\r|\n/);
+    var out = [], ignored = 0, currentDay = null, last = null, seq = 0;
+
+    for (var i = 0; i < lines.length; i++){
+      var line = lines[i];
+      if (!line.trim()) continue;
+
+      var day = parseDateLine(line);
+      if (day){ currentDay = day; last = null; continue; }
+
+      var msg = matchMessage(line.trim());
+      var msgDay = currentDay;
+
+      if (!msg){
+        // Try an inline-date line, e.g. "25/11/2021, 8:09 pm, Akram: Hi"
+        var im = line.trim().match(INLINE_RE);
+        if (im){
+          var d2 = parseDateLine(im[1]);
+          if (d2){
+            var rest = im[2] + ", " + im[3];
+            msg = matchMessage(rest);
+            if (msg) msgDay = d2;
+          }
+        }
+      }
+
+      if (msg && msgDay){
+        last = { day: msgDay, minutes: msg.minutes, seconds: msg.seconds,
+                 sender: msg.sender, text: msg.text, seq: seq++ };
+        out.push(last);
+        continue;
+      }
+      if (msg && !msgDay){ ignored++; last = null; continue; } // message before any date
+
+      // Continuation of the previous message.
+      if (last){ last.text += "\n" + line.replace(/\s+$/, ""); }
+      else ignored++;
+    }
+
+    // Sort chronologically; keep file order within the same minute.
+    out.sort(function(a, b){
+      if (a.day !== b.day) return a.day < b.day ? -1 : 1;
+      if (a.minutes !== b.minutes) return a.minutes - b.minutes;
+      if (a.seconds !== b.seconds) return a.seconds - b.seconds;
+      return a.seq - b.seq;
+    });
+
+    // Drop exact duplicates.
+    var seen = {}, deduped = [], dups = 0;
+    out.forEach(function(m){
+      var key = m.day + "|" + m.minutes + "|" + m.seconds + "|" +
+                m.sender.toLowerCase() + "|" + m.text.trim();
+      if (seen[key]){ dups++; return; }
+      seen[key] = true;
+      deduped.push(m);
+    });
+
+    return { messages: deduped, duplicates: dups, ignored: ignored };
+  }
+
+  /* ---------- formatting ---------- */
+
+  function prettyDay(key){
+    var p = key.split("-"), y = +p[0], m = +p[1] - 1, d = +p[2];
+    var dt = new Date(y, m, d);
+    return WEEKDAYS[dt.getDay()] + ", " + d + " " + MONTH_NAMES[m] + " " + y;
+  }
+  function shortDay(key){
+    var p = key.split("-");
+    return (+p[2]) + " " + MONTH_NAMES[+p[1] - 1].slice(0, 3) + " " + p[0];
+  }
+  function prettyTime(minutes){
+    var h = Math.floor(minutes / 60), m = minutes % 60;
+    var ampm = h >= 12 ? "pm" : "am";
+    var h12 = h % 12; if (h12 === 0) h12 = 12;
+    return h12 + ":" + pad(m) + " " + ampm;
+  }
+
+  /* ---------- loading ---------- */
+
+  function setStatus(msg){ els.status.textContent = msg || ""; }
+
+  function loadFromText(text, sourceName){
+    var parsed = parseText(text);
+    state.messages = parsed.messages;
+    state.duplicates = parsed.duplicates;
+    state.ignored = parsed.ignored;
+    state.sourceName = sourceName;
+
+    state.byDay = {}; state.days = [];
+    var counts = {};
+    state.messages.forEach(function(m){
+      if (!state.byDay[m.day]){ state.byDay[m.day] = []; state.days.push(m.day); }
+      state.byDay[m.day].push(m);
+      counts[m.sender] = (counts[m.sender] || 0) + 1;
+    });
+    state.senders = Object.keys(counts).sort(function(a, b){
+      return counts[b] - counts[a] || a.localeCompare(b);
+    });
+
+    // "Me": remembered choice if still present, else the most frequent sender.
+    var saved = null;
+    try { saved = window.localStorage.getItem("message-archive-me"); } catch (e) {}
+    if (saved && counts[saved]) state.me = saved;
+    else state.me = state.senders.length ? state.senders[0] : null;
+
+    state.view = "day";
+    state.currentDay = state.days.length ? state.days[0] : null;
+    state.query = ""; els.search.value = "";
+
+    els.sourceLabel.textContent = sourceName
+      ? "Reading " + sourceName
+      : "No file loaded";
+    render();
+  }
+
+  function loadMessagesTxt(){
+    setStatus("Loading messages.txt…");
+    fetch("messages.txt", { cache: "no-store" })
+      .then(function(res){
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.text();
+      })
+      .then(function(text){
+        if (!text.trim()){
+          loadFromText("", "messages.txt");
+          showEmpty("messages.txt was found but it's empty. Paste your chunks into it " +
+                    "using the format below, then press Reload.");
+          return;
+        }
+        loadFromText(text, "messages.txt");
+        if (!state.messages.length)
+          showEmpty("messages.txt loaded, but no messages matched the format below. " +
+                    "Check the date lines and the \"time, sender: text\" lines, then press Reload.");
+      })
+      .catch(function(){
+        loadFromText("", null);
+        showEmpty("Couldn't load a messages.txt next to this page. If you're viewing the " +
+                  "deployed site, make sure messages.txt sits in the same folder as this " +
+                  "page — or open your .txt file directly with the button below.");
+      });
+  }
+
+  function openPickedFile(file){
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      loadFromText(String(reader.result || ""), file.name);
+      if (!state.messages.length)
+        showEmpty("\"" + file.name + "\" loaded, but no messages matched the format below.");
+    };
+    reader.onerror = function(){ setStatus("Couldn't read that file. Try again."); };
+    reader.readAsText(file);
+  }
+
+  /* ---------- rendering ---------- */
+
+  function showEmpty(notice){
+    setStatus("");
+    els.emptyNotice.textContent = notice || "";
+    els.emptyState.classList.remove("hidden");
+    els.chat.innerHTML = "";
+    els.stats.classList.add("hidden");
+    els.noResults.classList.add("hidden");
+    els.footerNote.textContent = "";
+    syncControls();
+  }
+
+  function appendHighlighted(parent, text, query){
+    if (!query){ parent.appendChild(document.createTextNode(text)); return; }
+    var lower = text.toLowerCase(), q = query.toLowerCase(), i = 0, idx;
+    while ((idx = lower.indexOf(q, i)) !== -1){
+      if (idx > i) parent.appendChild(document.createTextNode(text.slice(i, idx)));
+      var mark = document.createElement("mark");
+      mark.textContent = text.slice(idx, idx + q.length);
+      parent.appendChild(mark);
+      i = idx + q.length;
+    }
+    if (i < text.length) parent.appendChild(document.createTextNode(text.slice(i)));
+  }
+
+  function bubble(msg, query, gapBefore){
+    var mine = state.me && msg.sender === state.me;
+    var row = document.createElement("div");
+    row.className = "row " + (mine ? "me" : "them") + (gapBefore ? " gap" : "");
+    var b = document.createElement("div");
+    b.className = "bubble";
+
+    var sender = document.createElement("p");
+    sender.className = "sender";
+    appendHighlighted(sender, msg.sender, query);
+    b.appendChild(sender);
+
+    var text = document.createElement("p");
+    text.className = "text";
+    appendHighlighted(text, msg.text, query);
+    b.appendChild(text);
+
+    var time = document.createElement("p");
+    time.className = "time";
+    time.textContent = prettyTime(msg.minutes);
+    b.appendChild(time);
+
+    row.appendChild(b);
+    return row;
+  }
+
+  function renderDays(dayKeys, query){
+    var frag = document.createDocumentFragment();
+    var total = 0;
+    dayKeys.forEach(function(day){
+      var msgs = state.byDay[day] || [];
+      if (query){
+        var q = query.toLowerCase();
+        msgs = msgs.filter(function(m){
+          return m.text.toLowerCase().indexOf(q) !== -1 ||
+                 m.sender.toLowerCase().indexOf(q) !== -1;
+        });
+      }
+      if (!msgs.length) return;
+      total += msgs.length;
+
+      var head = document.createElement("div");
+      head.className = "dayhead";
+      var label = document.createElement("span");
+      label.textContent = prettyDay(day) + "  ";
+      var small = document.createElement("small");
+      small.textContent = "· " + msgs.length + (msgs.length === 1 ? " message" : " messages");
+      label.appendChild(small);
+      head.appendChild(label);
+      frag.appendChild(head);
+
+      var prev = null;
+      msgs.forEach(function(m){
+        var gap = !prev || prev.sender !== m.sender || (m.minutes - prev.minutes) > 20;
+        frag.appendChild(bubble(m, query, gap));
+        prev = m;
+      });
+    });
+    els.chat.innerHTML = "";
+    els.chat.appendChild(frag);
+    return total;
+  }
+
+  function render(){
+    if (!state.messages.length){
+      if (els.emptyState.classList.contains("hidden"))
+        showEmpty("No messages yet. Add a messages.txt next to this page, or open a .txt file.");
+      else syncControls();
+      return;
+    }
+    els.emptyState.classList.add("hidden");
+
+    // Stats
+    var range = state.days.length > 1
+      ? shortDay(state.days[0]) + " – " + shortDay(state.days[state.days.length - 1])
+      : shortDay(state.days[0]);
+    els.stats.innerHTML = "";
+    [
+      [state.messages.length, state.messages.length === 1 ? "message" : "messages"],
+      [state.days.length, state.days.length === 1 ? "day" : "days"],
+      [state.senders.length, state.senders.length === 1 ? "sender" : "senders"]
+    ].forEach(function(pair){
+      var chip = document.createElement("span");
+      chip.className = "chip";
+      var b = document.createElement("b"); b.textContent = pair[0];
+      chip.appendChild(b);
+      chip.appendChild(document.createTextNode(" " + pair[1]));
+      els.stats.appendChild(chip);
+    });
+    var rangeChip = document.createElement("span");
+    rangeChip.className = "chip"; rangeChip.textContent = range;
+    els.stats.appendChild(rangeChip);
+    els.stats.classList.remove("hidden");
+
+    var notes = [];
+    if (state.duplicates) notes.push(state.duplicates + " exact duplicate" +
+      (state.duplicates === 1 ? "" : "s") + " removed");
+    if (state.ignored) notes.push(state.ignored + " line" +
+      (state.ignored === 1 ? "" : "s") + " before the first date/message skipped");
+    els.footerNote.textContent = notes.length
+      ? "Sorted into date and time order from " + (state.sourceName || "your file") +
+        ". " + notes.join("; ") + "."
+      : "Sorted into date and time order from " + (state.sourceName || "your file") + ".";
+
+    var shown;
+    if (state.query){
+      shown = renderDays(state.days, state.query);
+      setStatus(shown
+        ? shown + (shown === 1 ? " match" : " matches") + " for \"" + state.query + "\" across all days."
+        : "");
+      els.noResults.textContent = "No messages match \"" + state.query + "\".";
+      els.noResults.classList.toggle("hidden", shown > 0);
+    } else {
+      els.noResults.classList.add("hidden");
+      setStatus("");
+      shown = renderDays(state.view === "all" ? state.days : [state.currentDay], "");
+    }
+    syncControls();
+  }
+
+  function syncControls(){
+    var has = state.messages.length > 0;
+
+    // Day dropdown with counts
+    els.daySelect.innerHTML = "";
+    if (!has){
+      var opt = document.createElement("option");
+      opt.textContent = "No days yet";
+      els.daySelect.appendChild(opt);
+    } else {
+      state.days.forEach(function(day){
+        var o = document.createElement("option");
+        o.value = day;
+        o.textContent = shortDay(day) + " (" + state.byDay[day].length + ")";
+        els.daySelect.appendChild(o);
+      });
+      els.daySelect.value = state.currentDay;
+    }
+    els.daySelect.disabled = !has || !!state.query;
+
+    var idx = state.days.indexOf(state.currentDay);
+    var navOff = !has || !!state.query || state.view === "all";
+    els.prevDay.disabled = navOff || idx <= 0;
+    els.nextDay.disabled = navOff || idx === -1 || idx >= state.days.length - 1;
+    els.allDays.disabled = !has || !!state.query;
+    els.allDays.classList.toggle("active", state.view === "all" && !state.query);
+    els.allDays.textContent = state.view === "all" ? "One day" : "All days";
+
+    // Me picker
+    els.meSelect.innerHTML = "";
+    if (!has){
+      var mo = document.createElement("option");
+      mo.textContent = "—";
+      els.meSelect.appendChild(mo);
+    } else {
+      state.senders.forEach(function(s){
+        var o = document.createElement("option");
+        o.value = s; o.textContent = s;
+        els.meSelect.appendChild(o);
+      });
+      els.meSelect.value = state.me;
+    }
+    els.meSelect.disabled = !has;
+    els.search.disabled = !has;
+    els.clearSearch.classList.toggle("hidden", !state.query);
+  }
+
+  /* ---------- events ---------- */
+
+  function goToDay(day){
+    if (!state.byDay[day]) return;
+    state.currentDay = day;
+    state.view = "day";
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  els.prevDay.addEventListener("click", function(){
+    var i = state.days.indexOf(state.currentDay);
+    if (i > 0) goToDay(state.days[i - 1]);
+  });
+  els.nextDay.addEventListener("click", function(){
+    var i = state.days.indexOf(state.currentDay);
+    if (i !== -1 && i < state.days.length - 1) goToDay(state.days[i + 1]);
+  });
+  els.daySelect.addEventListener("change", function(){ goToDay(els.daySelect.value); });
+  els.allDays.addEventListener("click", function(){
+    state.view = state.view === "all" ? "day" : "all";
+    render();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  els.meSelect.addEventListener("change", function(){
+    state.me = els.meSelect.value;
+    try { window.localStorage.setItem("message-archive-me", state.me); } catch (e) {}
+    render();
+  });
+
+  var searchTimer = null;
+  els.search.addEventListener("input", function(){
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function(){
+      state.query = els.search.value.trim();
+      render();
+    }, 140);
+  });
+  els.clearSearch.addEventListener("click", function(){
+    els.search.value = ""; state.query = ""; render(); els.search.focus();
+  });
+
+  function pickFile(){ els.fileInput.click(); }
+  els.openFile.addEventListener("click", pickFile);
+  els.openFile2.addEventListener("click", pickFile);
+  els.fileInput.addEventListener("change", function(){
+    openPickedFile(els.fileInput.files && els.fileInput.files[0]);
+    els.fileInput.value = "";
+  });
+  els.reload.addEventListener("click", loadMessagesTxt);
+
+  els.downloadTemplate.addEventListener("click", function(){
+    var blob = new Blob([EXAMPLE], { type: "text/plain;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = "messages.txt";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  });
+  els.copyExample.addEventListener("click", function(){
+    var btn = els.copyExample;
+    function done(ok){
+      btn.textContent = ok ? "Copied ✓" : "Copy failed — select the example above";
+      setTimeout(function(){ btn.textContent = "Copy the example"; }, 2000);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(EXAMPLE).then(function(){ done(true); }, function(){ done(false); });
+    else done(false);
+  });
+
+  // Drag & drop a .txt anywhere on the page.
+  var dragDepth = 0;
+  window.addEventListener("dragenter", function(e){
+    e.preventDefault(); dragDepth++; document.body.classList.add("dragging");
+  });
+  window.addEventListener("dragleave", function(){
+    dragDepth--; if (dragDepth <= 0){ dragDepth = 0; document.body.classList.remove("dragging"); }
+  });
+  window.addEventListener("dragover", function(e){ e.preventDefault(); });
+  window.addEventListener("drop", function(e){
+    e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging");
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) openPickedFile(f);
+  });
+
+  document.addEventListener("keydown", function(e){
+    var tag = (document.activeElement || {}).tagName;
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+    if (e.key === "ArrowLeft" && !els.prevDay.disabled) els.prevDay.click();
+    if (e.key === "ArrowRight" && !els.nextDay.disabled) els.nextDay.click();
+  });
+
+  loadMessagesTxt();
+})();
+</script>
+</body>
+</html>
