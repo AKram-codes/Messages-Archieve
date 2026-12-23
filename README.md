@@ -1,13 +1,15 @@
 # Message Archive
 
-A small standalone web app that reads chat messages from a plain text file
-(`messages.txt`), sorts them by date and time, removes exact duplicates, and
-lets you navigate day by day and search.
+A small standalone web app that reads chat messages from a text file, sorts
+them by date and time, removes exact duplicates, and lets you navigate day by
+day and search. It can also read an encrypted archive
+(`messages.enc.json`) that unlocks with a passphrase in the browser.
 
 ## Files
 
 - `index.html` — the app (HTML, CSS, and JavaScript in one file)
-- `messages.txt` — your messages, in the format below
+- `messages.txt` — plain messages (keep private), or
+- `messages.enc.json` — encrypted messages, safe to publish with a strong passphrase
 
 ## Message format
 
@@ -16,20 +18,28 @@ Paste chunks into `messages.txt` in any order. The app sorts them.
 ```text
 25 November 2021
 
-8:09 pm, aachi_18: Hii
-8:19 pm, Akram: Hello
+8:09 pm, Alex: Hii
+8:19 pm, Sam: Hello
 ```
 
-Other date headers also work: `2021-11-25`, `25/11/2021`, `November 25, 2021`.
-Times can be 12-hour (`8:09 pm`) or 24-hour (`20:09`).
+## Private archive on a public link (recommended)
+
+1. Open the app and press **Encrypt a .txt**.
+2. Pick your local `messages.txt` and set a long passphrase (at least 12
+   characters; a sentence is best). Encryption happens only in your browser.
+3. Put the downloaded `messages.enc.json` beside `index.html` in the repo.
+4. Remove the plain `messages.txt` from the repo.
+5. Anyone opening the link sees only a lock screen. The passphrase decrypts
+   the messages locally in their browser; it is never sent anywhere.
+
+Warnings: anyone can download the encrypted file and guess passphrases
+offline, so a short or reused password is not enough. If you forget the
+passphrase, the archive cannot be recovered. Keep your plain file and
+passphrase somewhere safe.
 
 ## Run it on your laptop
 
-Browsers block a page opened from disk from reading `messages.txt`
-automatically, so either:
-
-1. Open `index.html` and use **Open .txt file** to pick `messages.txt`, or
-2. Run a local server in this folder and open the address it prints:
+Open `index.html` and use **Open .txt file**, or run a local server:
 
 ```sh
 python3 -m http.server 8000
@@ -38,16 +48,5 @@ python3 -m http.server 8000
 
 ## Deploy on GitHub Pages
 
-1. Create a GitHub repository and add `index.html` and `messages.txt`.
-2. In the repo, go to **Settings → Pages**.
-3. Under "Build and deployment", choose **Deploy from a branch**, pick your
-   main branch and the root folder, and save.
-4. GitHub gives you a link like
-   `https://<username>.github.io/<repo>/` — share that.
-
-## Privacy warning
-
-If the repository or the Pages site is public, **anyone with the link can
-read everything in `messages.txt`**. Keep the repo private, or share only the
-app code with an empty/example `messages.txt` and keep your real messages out
-of the public repo.
+Add `index.html` and `messages.enc.json` to the repo, then enable
+**Settings → Pages → Deploy from a branch** (main, root).
